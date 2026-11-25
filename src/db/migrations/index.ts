@@ -1,8 +1,7 @@
 import type { Migration } from "../migration.js";
+import { migration001CoreTables } from "./001-core-tables.js";
 
 /**
  * 按版本升序排列的 migration 列表。
- * 业务表（sessions / turns / steps / messages 等）将在 V1-01 阶段添加，
- * 本次初始化阶段不包含业务 Schema。
  */
-export const migrations: readonly Migration[] = [];
+export const migrations: readonly Migration[] = [migration001CoreTables];

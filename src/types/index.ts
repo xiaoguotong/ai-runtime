@@ -64,3 +64,47 @@ export interface Page<T> {
   items: T[];
   nextCursor: string | null;
 }
+
+export interface Session {
+  id: SessionId;
+  title: string | null;
+  status: SessionStatus;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface Turn {
+  id: TurnId;
+  sessionId: SessionId;
+  input: string;
+  status: TurnStatus;
+  currentStep: number;
+  error: string | null;
+  startedAt: number | null;
+  completedAt: number | null;
+  createdAt: number;
+}
+
+export interface Step {
+  id: StepId;
+  turnId: TurnId;
+  stepIndex: number;
+  type: StepType;
+  status: StepStatus;
+  input: string | null;
+  output: string | null;
+  error: string | null;
+  startedAt: number | null;
+  completedAt: number | null;
+}
+
+export interface Message {
+  id: string;
+  sessionId: SessionId;
+  turnId: TurnId;
+  role: MessageRole;
+  content: string | null;
+  toolCalls: ToolCall[] | null;
+  toolCallId: string | null;
+  createdAt: number;
+}

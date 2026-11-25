@@ -14,34 +14,56 @@ Runtime (编排)
 
 规则来源：`AGENTS.md`。禁止把所有逻辑写进一个 Agent 类；Runtime 负责执行，Repository 负责持久化；AgentLoop 中禁止直接编写 SQL。
 
-## 2. 当前阶段（初始化）已落地的模块
+## 2. V1 已落地的模块
 
 | 模块 | 路径 | 职责 |
 | --- | --- | --- |
-| 基础类型 | `src/types/index.ts` | ID 品牌类型、领域状态、ToolCall / ToolResult / RuntimeEvent |
+| 基础/领域类型 | `src/types/index.ts` | ID 品牌类型、Session/Turn/Step/Message、状态、ToolCall/ToolResult |
 | 错误类型 | `src/errors/index.ts` | `RuntimeError` 及各类具体错误，统一 `code` |
+| 配置 | `src/config/index.ts` | 从 env 读取 LLM 配置，Zod 校验，API Key 不入库不入源码 |
 | 数据库初始化 | `src/db/database.ts` | 建目录、打开连接、设置 pragma（外键 / WAL / busy timeout） |
 | Migration | `src/db/migration.ts` | 建迁移表、按版本事务执行、记录与幂等校验 |
-| 迁移注册表 | `src/db/migrations/index.ts` | 迁移列表，初始化阶段为空 |
+| 迁移注册表 | `src/db/migrations/index.ts` | V1 核心表 Migration（001-core-tables） |
+| Repository | `src/repositories/` | Session / Turn / Step / Message 数据访问，参数化 SQL，状态转换约束 |
+| LLM Provider | `src/llm/` | 统一接口 + OpenAI/DeepSeek 兼容实现，文本/Tool Calling、超时与错误包装 |
+| Tool | `src/tools/` | Registry（Zod 校验）、Workspace 路径安全、read_file/write_file |
+| AgentLoop | `src/agent/agent-loop.ts` | 编排 LLM 与工具往返，Step/Message 持久化，失败状态记录 |
 | 包入口 | `src/index.ts` | 统一导出 |
 
-## 3. 状态模型（供 V1+ 使用）
+## 3. 状态模型
 
 - Session：`ACTIVE` | `ARCHIVED`
-- Turn：`PENDING` | `RUNNING` | `WAITING` | `PAUSING` | `PAUSED` | `CANCELLING` | `CANCELLED` | `COMPLETED` | `FAILED` | `INTERRUPTED`
+- Turn：`PENDING` | `RUNNING` | `COMPLETED` | `FAILED`（V1 使用）
+- Turn 完整状态（V3+）：`WAITING` | `PAUSING` | `PAUSED` | `CANCELLING` | `CANCELLED` | `INTERRUPTED`
 - Step：`PENDING` | `RUNNING` | `COMPLETED` | `FAILED` | `CANCELLED`
-- ToolExecution：`PENDING` | `RUNNING` | `SUCCEEDED` | `FAILED` | `CANCELLED` | `UNKNOWN`
+- ToolExecution：`PENDING` | `RUNNING` | `SUCCEEDED` | `FAILED` | `CANCELLED` | `UNKNOWN`（V2 使用）
 
-状态必须使用明确类型定义，禁止随意用字符串表示或绕过状态转换规则。
+状态使用明确类型定义；Repository 的 `markXxx` 方法强制合法状态转换，非法转换抛 `InvalidStateError`。
 
 ## 4. 持久化设计
 
-- 使用参数化 SQL，复杂写操作使用事务。
-- 不持久化 Promise、调用栈或 AbortController；持久化执行状态、消息历史、LLM Response、Tool Call / Result、运行时事件与 Snapshot。
-- 进程重启后通过持久化数据重建执行现场。
-- 数据库表结构参考套件 `mini-agent-runtime-ai-kit/examples/sql/schema.example.sql`，业务表将在 V1-01 添加。
+- 表：`sessions`、`turns`、`steps`、`messages`，由 `001-core-tables` Migration 创建。
+- `steps` 对 `(turn_id, step_index)` 有 UNIQUE 约束，保证序号稳定唯一；`turns.current_step` 递增分配序号。
+- `messages.tool_calls` 以 JSON 存储完整 ToolCall（id/name/arguments），`tool_call_id` 关联 tool 结果消息。
+- 使用参数化 SQL；Migration 执行使用事务；AgentLoop 不直接访问数据库，只通过 Repository。
+- 不持久化 Promise、调用栈或 AbortController；进程重启后通过持久化数据查询历史。
 
-## 5. 测试策略
+## 5. AgentLoop 控制流程（V1）
 
-- 每个核心模块必须有单元测试，当前覆盖：数据库 pragma、文件目录创建、非法路径报错、Migration 建表 / 顺序执行 / 幂等 / 重复版本校验、错误类型。
-- 每次阶段完成后运行 `npm run typecheck` 与 `npm test`，通过后才进入下一阶段。
+```
+加载消息历史 → LLM 请求（记录 LLM_REQUEST Step）
+  → 保存 assistant 消息（含 tool_calls）
+  → 无 tool_calls：标记 Turn COMPLETED，返回回答
+  → 有 tool_calls：执行工具（记录 TOOL_BATCH Step）
+       → 保存 tool result 消息（含 tool_call_id）
+       → 回到 LLM 请求，直到完成或达到 maxSteps
+失败：当前 RUNNING Step 标记 FAILED，Turn 标记 FAILED 并记录错误原因
+```
+
+工具执行失败会转成 `isError` 的 tool result 交给 LLM 决策，不直接终止 Turn。
+
+## 6. 测试策略
+
+- 单元测试：错误类型、数据库 pragma/目录/异常、Migration 建表/顺序/幂等/重复版本、四个 Repository、LLM Provider（fetch mock）、Tool Registry 与路径安全。
+- 集成测试：`tests/agent-loop.test.ts` 覆盖读取 package.json 的完整工具往返、LLM 失败、工具错误、maxSteps 与重启后查询。
+- 每次阶段完成后运行 `npm run typecheck` 与 `npm test`，通过后才进入下一阶段。当前 7 个文件、39 个测试全部通过。

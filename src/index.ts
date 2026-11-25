@@ -1,5 +1,10 @@
 export * from "./types/index.js";
 export * from "./errors/index.js";
+export * from "./config/index.js";
 export * from "./db/database.js";
 export * from "./db/migration.js";
 export { migrations } from "./db/migrations/index.js";
+export * from "./repositories/index.js";
+export * from "./llm/index.js";
+export * from "./tools/index.js";
+export * from "./agent/index.js";

@@ -2,24 +2,24 @@
 
 ## 项目初始化
 
-- [ ] INIT-01 初始化 TypeScript 项目
-- [ ] INIT-02 配置 Vitest 与 typecheck
-- [ ] INIT-03 SQLite 初始化与 Migration
-- [ ] INIT-04 基础类型、错误类型与日志
-- [ ] INIT-05 README 与架构文档
+- [x] INIT-01 初始化 TypeScript 项目
+- [x] INIT-02 配置 Vitest 与 typecheck
+- [x] INIT-03 SQLite 初始化与 Migration
+- [x] INIT-04 基础类型、错误类型与日志
+- [x] INIT-05 README 与架构文档
 
 ## V1
 
-- [ ] V1-01 数据库 Schema：sessions / turns / steps / messages
-- [ ] V1-02 Session Repository
-- [ ] V1-03 Turn Repository
-- [ ] V1-04 Step Repository
-- [ ] V1-05 Message Repository
-- [ ] V1-06 LLM Provider
-- [ ] V1-07 Tool Registry
-- [ ] V1-08 read_file / write_file Workspace 安全限制
-- [ ] V1-09 Agent Loop
-- [ ] V1-10 集成测试与验收
+- [x] V1-01 数据库 Schema：sessions / turns / steps / messages
+- [x] V1-02 Session Repository
+- [x] V1-03 Turn Repository
+- [x] V1-04 Step Repository
+- [x] V1-05 Message Repository
+- [x] V1-06 LLM Provider
+- [x] V1-07 Tool Registry
+- [x] V1-08 read_file / write_file Workspace 安全限制
+- [x] V1-09 Agent Loop
+- [x] V1-10 集成测试与验收
 
 ## V2
 
