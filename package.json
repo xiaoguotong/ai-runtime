@@ -6,6 +6,8 @@
   "description": "Mini Agent Runtime - a progressive TypeScript + SQLite agent runtime",
   "main": "dist/src/index.js",
   "scripts": {
+    "start": "npm run build && node dist/src/demo.js",
+    "start:real": "npm run build && node dist/src/demo.js --real",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
