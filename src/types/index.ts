@@ -108,3 +108,24 @@ export interface Message {
   toolCallId: string | null;
   createdAt: number;
 }
+
+export interface ToolExecution {
+  id: ToolExecutionId;
+  turnId: TurnId;
+  /** 关联的 TOOL_BATCH Step，允许为空（例如在 Step 创建前登记的执行）。 */
+  stepId: StepId | null;
+  /** LLM 返回的 tool call id；同一 Turn 内唯一，用于去重。 */
+  toolCallId: string;
+  toolName: string;
+  arguments: Record<string, unknown>;
+  /** 基础幂等键：同一 Turn 内相同幂等键复用同一条执行记录。 */
+  idempotencyKey: string | null;
+  status: ToolExecutionStatus;
+  result: string | null;
+  error: string | null;
+  /** 执行尝试次数：首次执行为 1，FAILED 重试时递增。 */
+  attempt: number;
+  startedAt: number | null;
+  completedAt: number | null;
+  createdAt: number;
+}

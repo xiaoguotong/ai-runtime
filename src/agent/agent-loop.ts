@@ -5,13 +5,16 @@ import type { TurnRepository } from "../repositories/turn-repository.js";
 import type { Message, ToolCall, ToolResult, TurnId } from "../types/index.js";
 import { InvalidStateError } from "../errors/index.js";
 import type { ToolRegistry } from "../tools/registry.js";
+import type { ToolDispatcher } from "../tools/dispatcher.js";
 
 export interface AgentLoopDeps {
   llm: LlmProvider;
   messages: MessageRepository;
   steps: StepRepository;
   turns: TurnRepository;
+  /** 仅用于 listDefinitions；所有工具执行必须经过 dispatcher。 */
   tools: ToolRegistry;
+  dispatcher: ToolDispatcher;
   workspaceRoot: string;
 }
 
@@ -95,7 +98,7 @@ export class AgentLoop {
         });
         this.deps.steps.markRunning(toolStep.id);
 
-        const results = await this.executeToolCalls(response.toolCalls);
+        const results = await this.executeToolCalls(response.toolCalls, turnId, toolStep.id);
         this.deps.steps.markCompleted(toolStep.id, JSON.stringify(results));
 
         // 6. 保存 tool result 消息
@@ -123,14 +126,17 @@ export class AgentLoop {
     }
   }
 
-  private async executeToolCalls(calls: ToolCall[]): Promise<ToolResult[]> {
+  private async executeToolCalls(calls: ToolCall[], turnId: string, toolStepId: string): Promise<ToolResult[]> {
     const results: ToolResult[] = [];
     for (const call of calls) {
       try {
-        const content = await this.deps.tools.execute(call.name, call.arguments, {
-          workspaceRoot: this.deps.workspaceRoot,
-        });
-        results.push({ toolCallId: call.id, content });
+        results.push(
+          await this.deps.dispatcher.dispatch(call, {
+            turnId,
+            stepId: toolStepId,
+            workspaceRoot: this.deps.workspaceRoot,
+          }),
+        );
       } catch (error) {
         if (error instanceof InvalidStateError) {
           throw error;

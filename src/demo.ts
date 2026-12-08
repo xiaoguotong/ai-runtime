@@ -7,7 +7,10 @@ import {
   TurnRepository,
   StepRepository,
   MessageRepository,
+  ToolExecutionRepository,
   ToolRegistry,
+  ToolExecutor,
+  ToolDispatcher,
   readFileTool,
   writeFileTool,
   AgentLoop,
@@ -71,9 +74,12 @@ async function main(): Promise<void> {
   const turns = new TurnRepository(db);
   const steps = new StepRepository(db);
   const messages = new MessageRepository(db);
+  const executions = new ToolExecutionRepository(db);
   const tools = new ToolRegistry();
   tools.register(readFileTool);
   tools.register(writeFileTool);
+  const executor = new ToolExecutor({ registry: tools, executions });
+  const dispatcher = new ToolDispatcher({ executions, executor });
 
   const session = sessions.create({ title: "CLI Demo" });
   const turn = turns.create({ sessionId: session.id, input: TASK });
@@ -85,6 +91,7 @@ async function main(): Promise<void> {
     steps,
     turns,
     tools,
+    dispatcher,
     workspaceRoot: process.cwd(),
   });
 
@@ -101,6 +108,10 @@ async function main(): Promise<void> {
     console.log("消息记录:");
     for (const message of messages.listByTurn(turn.id)) {
       console.log(`  [${message.role}] ${(message.content ?? "").slice(0, 80)}`);
+    }
+    console.log("ToolExecution 记录:");
+    for (const execution of executions.listByTurn(turn.id)) {
+      console.log(`  ${execution.toolName} [${execution.status}] attempt=${execution.attempt}`);
     }
     console.log(`\n数据库: ${path.resolve(DEMO_DB_PATH)}`);
   } finally {

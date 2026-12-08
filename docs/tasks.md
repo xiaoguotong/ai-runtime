@@ -23,16 +23,16 @@
 
 ## V2
 
-- [ ] V2-01 ToolExecution Schema
-- [ ] V2-02 ToolExecution Repository
-- [ ] V2-03 Tool Dispatcher
-- [ ] V2-04 Tool Executor
-- [ ] V2-05 Zod 参数校验
-- [ ] V2-06 Tool Call 去重
-- [ ] V2-07 幂等机制
-- [ ] V2-08 UNKNOWN 状态与核查接口
-- [ ] V2-09 Agent Loop 改造
-- [ ] V2-10 故障测试与验收
+- [x] V2-01 ToolExecution Schema
+- [x] V2-02 ToolExecution Repository
+- [x] V2-03 Tool Dispatcher
+- [x] V2-04 Tool Executor
+- [x] V2-05 Zod 参数校验
+- [x] V2-06 Tool Call 去重
+- [x] V2-07 幂等机制
+- [x] V2-08 UNKNOWN 状态与核查接口
+- [x] V2-09 Agent Loop 改造
+- [x] V2-10 故障测试与验收
 
 ## V3
 

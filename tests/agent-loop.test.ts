@@ -11,8 +11,11 @@ import {
   TurnRepository,
   StepRepository,
   MessageRepository,
+  ToolExecutionRepository,
 } from "../src/repositories/index.js";
 import { ToolRegistry } from "../src/tools/registry.js";
+import { ToolExecutor } from "../src/tools/executor.js";
+import { ToolDispatcher } from "../src/tools/dispatcher.js";
 import { readFileTool, writeFileTool } from "../src/tools/file-tools.js";
 import { AgentLoop } from "../src/agent/agent-loop.js";
 import { LLMError, ToolError } from "../src/errors/index.js";
@@ -25,6 +28,8 @@ interface Harness {
   steps: StepRepository;
   messages: MessageRepository;
   tools: ToolRegistry;
+  executions: ToolExecutionRepository;
+  dispatcher: ToolDispatcher;
   workspaceRoot: string;
 }
 
@@ -51,7 +56,10 @@ beforeEach(async () => {
   const tools = new ToolRegistry();
   tools.register(readFileTool);
   tools.register(writeFileTool);
-  h = { db, sessions, turns, steps, messages, tools, workspaceRoot };
+  const executions = new ToolExecutionRepository(db);
+  const executor = new ToolExecutor({ registry: tools, executions });
+  const dispatcher = new ToolDispatcher({ executions, executor });
+  h = { db, sessions, turns, steps, messages, tools, executions, dispatcher, workspaceRoot };
 });
 
 afterEach(async () => {
@@ -66,6 +74,7 @@ function makeLoop(llm: LlmProvider): AgentLoop {
     steps: h.steps,
     turns: h.turns,
     tools: h.tools,
+    dispatcher: h.dispatcher,
     workspaceRoot,
   });
 }
@@ -132,6 +141,15 @@ describe("AgentLoop integration", () => {
 
     // LLM 第二轮确实收到了 tool result
     expect(JSON.stringify(llm.calls[1])).toContain("mini-agent-runtime");
+
+    // V2：ToolExecution 独立持久化，并关联到 TOOL_BATCH Step
+    const executions = h.executions.listByTurn(turn.id);
+    expect(executions).toHaveLength(1);
+    expect(executions[0]?.status).toBe("SUCCEEDED");
+    expect(executions[0]?.toolName).toBe("read_file");
+    expect(executions[0]?.attempt).toBe(1);
+    const toolBatchStep = steps.find((s) => s.type === "TOOL_BATCH");
+    expect(executions[0]?.stepId).toBe(toolBatchStep?.id);
   });
 
   it("persists a FAILED turn and step when the LLM fails", async () => {
@@ -211,11 +229,15 @@ describe("AgentLoop integration", () => {
     const reopenedTurns = new TurnRepository(reopened);
     const reopenedMessages = new MessageRepository(reopened);
     const reopenedSteps = new StepRepository(reopened);
+    const reopenedExecutions = new ToolExecutionRepository(reopened);
 
     expect(reopenedSessions.requireById(session.id).title).toBeNull();
     expect(reopenedTurns.requireById(turn.id).status).toBe("COMPLETED");
     expect(reopenedMessages.listByTurn(turn.id)).toHaveLength(4);
     expect(reopenedSteps.listByTurn(turn.id)).toHaveLength(3);
+    const reopenedExecs = reopenedExecutions.listByTurn(turn.id);
+    expect(reopenedExecs).toHaveLength(1);
+    expect(reopenedExecs[0]?.status).toBe("SUCCEEDED");
     reopened.close();
   });
 });
